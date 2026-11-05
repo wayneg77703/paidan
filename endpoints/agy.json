@@ -95,7 +95,7 @@
       "verified_at": "2026-09-10",
       "version": "1.2.0"
     },
-    "default_mode": "workspace-write",
+    "default_mode": "unattended",
     "headless_notes": "unattended explicitly auto-approves tool permission requests using --dangerously-skip-permissions. Restricted modes retain native allow/deny rules. No interactive approval bridge or native configuration writes."
   },
   "resume": {

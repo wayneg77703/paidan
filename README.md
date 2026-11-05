@@ -51,6 +51,7 @@ paidan run --endpoint codex --cwd . --mode read-only --task "检查这个项目�
 | 查看近期任务 | `paidan list` |
 | 取消任务 | `paidan cancel <run_id>` |
 | 从文件读取较长的任务说明 | `paidan run --endpoint codex --cwd . --task-file task.md` |
+| 让 codex 走 fast 档 | `paidan run --endpoint codex --cwd . --fast --task-file task.md` |
 | 查看某端点的模型候选 | `paidan models --endpoint codex` |
 | 检查某端点的路径与配置 | `paidan doctor --endpoint codex` |
 | 查看命令参数 | `paidan help run` |
@@ -82,9 +83,11 @@ paidan run --endpoint codex --cwd . --mode read-only --task "检查这个项目�
 
 ZCode 专用文件可能包含所选 API Key 的本地副本，创建前会说明并征得同意；原始配置保持不变。DSH 的原生默认值调整也会先说明影响范围，再由程序处理支持的配置格式。
 
-模型选择与执行权限分开。默认权限通常允许修改工作目录，ZCode 使用权限更宽的 `yolo`。需要只读时明确提出；各端点的支持范围见[权限说明](INSTALL.md#无头权限默认与模型默认分开)。Codex 调用时关闭交互审批，Claude Code 拒绝需要交互确认的操作，再由宿主处理结果，避免无头任务等待用户输入。
+模型选择与执行权限分开。默认权限是 `unattended`：各端点映射到自己的全权档（codex 不进沙箱、ZCode `yolo`、Claude `bypassPermissions`、OMP `yolo` 等）；需要收窄时明确提出只读或 workspace-write。各端点映射见[权限说明](INSTALL.md#无头权限默认与模型默认分开)。无头任务不会等待用户输入。
 
-需要最高无头权限时，通过 setup 为所选端点设置 `mode: "unattended"`，不影响原生交互配置及模型选择。0.1.13 补齐 DSH 三档环境映射（最高档为 `danger-full-access`），AGY 最高档增加新版 `--dangerously-skip-permissions`；只修改 mode 不再重写程序入口。Kimi 2.2.0 的 print 本身强制 auto，不与 `--auto` 参数混用。DSH 0.2.0rc2 已于 2026-10-15 通过真实最高权限 shell 写入及 P1/P2/P3 探针；AGY 1.3.5 参数已核验，真实执行因账号资格失败而未完成。
+需要最高无头权限时，通过 setup 为所选端点设置 `mode: "unattended"`，不影响原生交互配置及模型选择。0.1.15 起 codex 的 unattended 改用 `--dangerously-bypass-approvals-and-sandbox`（fresh 与 resume 都不进沙箱；read-only/workspace-write 仍按原来的 `-s` 保持沙箱）；0.1.13 补齐 DSH 三档环境映射（最高档为 `danger-full-access`），AGY 最高档增加新版 `--dangerously-skip-permissions`；只修改 mode 不再重写程序入口。Kimi 2.2.0 的 print 本身强制 auto，不与 `--auto` 参数混用。DSH 0.2.0rc2 已于 2026-10-15 通过真实最高权限 shell 写入及 P1/P2/P3 探针；AGY 1.3.5 参数已核验，真实执行因账号资格失败而未完成。
+
+用户说 fast、加速或 priority 时，在 `run` 里加 `--fast`。codex 会拼 `-c service_tier="priority"`（模型目录里显示为 Fast 的档位，按更高用量计费，是否可用取决于该模型）；未声明 fast 的端点直接返回 `FAST_UNSUPPORTED`，不会静默按普通速度跑。
 
 ## 调用失败怎么办
 

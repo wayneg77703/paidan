@@ -91,7 +91,7 @@
       "verified_at": "2026-09-09",
       "version": "2.1.260"
     },
-    "default_mode": "workspace-write",
+    "default_mode": "unattended",
     "headless_notes": "Print mode defaults to acceptEdits with permission-prompts=none. Requests needing approval are denied, not routed to an absent SDK host. Broader bypassPermissions requires an explicitly selected unattended mode. Existing native allow rules remain effective; read-only is unsupported."
   },
   "resume": {

@@ -26,10 +26,10 @@ async function temporary(t) {
     return root
 }
 
-test('endpoint defaults retain existing tiers, with ZCode yolo rather than unsupported workspace-write', () => {
+test('every shipped endpoint defaults to unattended (full access)', () => {
     for (const manifest of registry.list()) {
         const mode = resolvePermissionMode(manifest)
-        assert.equal(mode, manifest.name === 'zcode' ? 'unattended' : 'workspace-write')
+        assert.equal(mode, 'unattended', manifest.name)
         assert.equal(checkPermission(manifest, mode).ok, true, manifest.name)
     }
     const zcode = registry.get('zcode')
@@ -47,11 +47,15 @@ test('Codex and Claude do not inherit interactive approval requests on fresh or 
         const c = buildArgs(codex, request('codex', resolvePermissionMode(codex), resume))
         assert.ok(c.includes('approval_policy="never"'))
         assert.ok(!c.includes('on-request'))
+        // default (unattended) is sandbox-free on fresh and resume alike
+        assert.ok(c.includes('--dangerously-bypass-approvals-and-sandbox'))
+        assert.ok(!c.includes('-s'))
         const claude = registry.get('claude-code')
         const a = buildArgs(claude, request('claude-code', resolvePermissionMode(claude), resume))
         assert.equal(a[a.indexOf('--permission-prompts') + 1], 'none')
-        assert.equal(a[a.indexOf('--permission-mode') + 1], 'acceptEdits')
-        assert.ok(!a.includes('bypassPermissions'))
+        assert.equal(a[a.indexOf('--permission-mode') + 1], 'bypassPermissions')
+        const ws = buildArgs(claude, request('claude-code', 'workspace-write', resume))
+        assert.equal(ws[ws.indexOf('--permission-mode') + 1], 'acceptEdits')
     }
 })
 

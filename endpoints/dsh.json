@@ -92,7 +92,7 @@
       "verified_at": "2026-09-10",
       "version": "0.1.2-rc.1"
     },
-    "default_mode": "workspace-write",
+    "default_mode": "unattended",
     "headless_notes": "Presets explicitly select read-only/workspace-write/danger-full-access via DSH_PERMISSION_MODE. unattended uses native approval=never; restricted tiers retain fail-closed escalation without an approval channel. Model/profile settings remain native."
   },
   "resume": {

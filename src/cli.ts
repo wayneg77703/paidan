@@ -28,8 +28,10 @@ const VERB_HELP: Record<string, string> = {
         '  restricts the skill install to those hosts',
     run: 'run --endpoint <name> --cwd <abs> (--task <text> | --task-file <file>)\n' +
         '  [--mode read-only|workspace-write|unattended | --capabilities <json>] [--model <alias>]\n' +
-        '  mode defaults: per-endpoint config defaults.modes, then endpoint preset (ZCode unattended; others workspace-write)\n' +
-        '  [--effort <level>] [--native] [--selection-context <context>] [--resume <session_handle>] [--add-dir <path>]... [--deliverable <rel>]...\n' +
+        '  mode defaults: per-endpoint config defaults.modes, then the endpoint preset (all shipped endpoints: unattended)\n' +
+        '  [--effort <level>] [--fast] [--native] [--selection-context <context>] [--resume <session_handle>] [--add-dir <path>]... [--deliverable <rel>]...\n' +
+        '  --fast splices the endpoint-declared speed tier (codex: -c service_tier="priority");\n' +
+        '  endpoints without a fast block reject the run with FAST_UNSUPPORTED\n' +
         '  [--run-timeout <sec>] (0 disables; default 1800 or defaults.run_timeout_sec)',
     get: 'get <run_id> [--wait] [--timeout <sec>]\n' +
         '  --wait blocks until terminal/attention or --timeout; attention returns immediately',

@@ -34,8 +34,12 @@
       ],
       "unattended": [
         "exec",
-        "-s",
-        "danger-full-access"
+        "--dangerously-bypass-approvals-and-sandbox"
+      ]
+    },
+    "resume_mode_args": {
+      "unattended": [
+        "--dangerously-bypass-approvals-and-sandbox"
       ]
     },
     "resume_argv": [
@@ -49,7 +53,7 @@
       "--skip-git-repo-check",
       "-"
     ],
-    "resume_argv_notes": "On resume runs this template fully replaces command.argv (buildArgs): `codex exec resume <session-id> --json -c approval_policy=\"never\" --skip-git-repo-check -`, prompt on stdin, -m still spliced. `codex exec resume --help` (0.154.0, re-verified 2026-09-10): accepts -m/--json/-c/-i/--skip-git-repo-check and positional PROMPT (`-` = stdin); accepts NEITHER -s NOR --add-dir — the session restores its original cwd/approval/sandbox tier (since 0.148/0.149), which is why mode_args are not re-spliced.",
+    "resume_argv_notes": "On resume runs this template fully replaces command.argv (buildArgs): `codex exec resume <session-id> --json -c approval_policy=\"never\" --skip-git-repo-check -`, prompt on stdin, -m still spliced. `codex exec resume --help` (0.154.0, re-verified 2026-09-10): accepts -m/--json/-c/-i/--skip-git-repo-check and positional PROMPT (`-` = stdin); accepts NEITHER -s NOR --add-dir — the session restores its original cwd/approval/sandbox tier (since 0.148/0.149), which is why mode_args are not re-spliced. 0.166.0 (2026-11-05) still rejects -s/--add-dir but now accepts --dangerously-bypass-approvals-and-sandbox, so command.resume_mode_args.unattended re-asserts the no-sandbox tier on resume; read-only/workspace-write resumes keep the restored tier.",
     "model_arg": [
       "-m",
       "{model}"
@@ -58,14 +62,14 @@
       "--add-dir",
       "{dir}"
     ],
-    "argv_notes": "Rendered fresh-run shape: `codex [-m M] [--add-dir D]... exec -s <sandbox> --json -c approval_policy=\"never\" --skip-git-repo-check -` (buildArgs splices model/add_dir/mode fragments in front of the argv tail, so the `exec` subcommand rides inside mode_args to guarantee the security-critical `-s` lands AFTER `exec`; root-level -m/--add-dir propagate into exec — verified live 2026-09-10: root `-m not-a-real-model` made exec fail with a model error, root `--add-dir B` made a workspace-write run able to write into B). Prompt rides stdin (argv tail `-` = read prompt from stdin, codex exec help 0.154.0). `approval_policy=\"never\"` is the headless approval semantic (probe report 2026-09-09 §1/§5: sandbox x approval are independent axes, headless uses never, on-failure is deprecated; exec has no -a flag so it goes via -c). --skip-git-repo-check is always on: without it codex exits 1 with `Not inside a trusted directory` outside git worktrees (verified 2026-09-10); the suite adapter adds it conditionally via a pure-fs .git walk-up, paidan v0 has no conditional-argv hook, and paidan's cwd is always the explicit run root. Native config (~/.codex/config.toml) decides model default, web_search tier, MCP servers; paidan never stages or overrides beyond the flags above.",
+    "argv_notes": "Rendered fresh-run shape: `codex [-m M] [--add-dir D]... exec -s <sandbox> --json -c approval_policy=\"never\" --skip-git-repo-check -` (buildArgs splices model/add_dir/mode fragments in front of the argv tail, so the `exec` subcommand rides inside mode_args to guarantee the security-critical `-s` lands AFTER `exec`; root-level -m/--add-dir propagate into exec — verified live 2026-09-10: root `-m not-a-real-model` made exec fail with a model error, root `--add-dir B` made a workspace-write run able to write into B). Prompt rides stdin (argv tail `-` = read prompt from stdin, codex exec help 0.154.0). `approval_policy=\"never\"` is the headless approval semantic (probe report 2026-09-09 §1/§5: sandbox x approval are independent axes, headless uses never, on-failure is deprecated; exec has no -a flag so it goes via -c). --skip-git-repo-check is always on: without it codex exits 1 with `Not inside a trusted directory` outside git worktrees (verified 2026-09-10); the suite adapter adds it conditionally via a pure-fs .git walk-up, paidan v0 has no conditional-argv hook, and paidan's cwd is always the explicit run root. Native config (~/.codex/config.toml) decides model default, web_search tier, MCP servers; paidan never stages or overrides beyond the flags above. 0.166.0 re-check (2026-11-05): -s values, -c overrides and the stdin tail are unchanged; exec gained --dangerously-bypass-approvals-and-sandbox (alias --yolo), --approve-for-me, --ephemeral, --ignore-user-config, --ignore-rules and --worktree, and approval_policy gained the `granular` table variant plus approvals_reviewer (user|auto_review|guardian_subagent). unattended now splices --dangerously-bypass-approvals-and-sandbox instead of `-s danger-full-access`: equal permissions, but the flag is also the only way to re-assert a no-sandbox tier on resume.",
     "cwd_arg": null,
     "env": {
       "CODEX_HOME": "{native_default}",
       "_env_notes": "native_default = paidan does not set the variable at all (codex runs against the user's real ~/.codex). Paidan never stages or copies codex config/auth."
     },
-    "verified_at": "2026-09-09",
-    "version": "0.154.0"
+    "verified_at": "2026-11-05",
+    "version": "0.166.0"
   },
   "permission": {
     "fs.read": {
@@ -101,14 +105,14 @@
       "workspace-write": "supported",
       "unattended": "supported"
     },
-    "presets_notes": "Mapping: read-only=`-s read-only`, workspace-write=`-s workspace-write`, unattended=`-s danger-full-access`, all with approval_policy=never (probe report 2026-09-09 §1 baseline). unattended (danger-full-access) is documented and flag-verified but NOT live-probed — P1/P2/P3 never exercise it.",
+    "presets_notes": "Mapping: read-only=`-s read-only`, workspace-write=`-s workspace-write`, unattended=`--dangerously-bypass-approvals-and-sandbox` (no sandbox, no approvals; equivalent to the old `-s danger-full-access` + approval_policy=never and to `--yolo`). The base argv still carries approval_policy=never and 0.166 exec applies never by default; the bypass flag is what makes unattended resilient on resume, where -s is rejected and the original tier would otherwise win. read-only/workspace-write keep the native sandbox on purpose.",
     "denial_evidence": {
       "status": "supported",
       "via": "sandbox denial is observable two ways: the stderr signature `patch rejected: writing is blocked by read-only sandbox; rejected by user approval settings` (parser detectRefusals) and the final agent_message explaining the refusal; live-verified 2026-09-10 (read-only write attempt, exit 0, file absent)",
       "verified_at": "2026-09-09",
       "version": "0.154.0"
     },
-    "default_mode": "workspace-write",
+    "default_mode": "unattended",
     "headless_notes": "Fresh exec uses workspace-write sandbox by default and explicitly sets approval_policy=never (also on resume). Native on-request is not inherited. Restricted actions fail instead of asking the user. Resume restores the original session sandbox."
   },
   "resume": {
@@ -142,6 +146,16 @@
     "verified_at": "2026-09-11",
     "version": "0.154.0",
     "notes": "Delivered as a config override: -c model_reasoning_effort=<level>. Adapter syntax is not model compatibility: show the selected model's effort_options from debug models, including max/ultra when declared (native 0.154.0 menu verified 2026-09-18). Omit the override to follow native effort. Custom model metadata may be unknown; never infer all these levels are supported."
+  },
+  "fast": {
+    "arg": [
+      "-c",
+      "service_tier=\"priority\""
+    ],
+    "status": "supported",
+    "verified_at": "2026-11-05",
+    "version": "0.166.0",
+    "notes": "Speed tier delivered as a config override: -c service_tier=<id>, where <id> is the model catalog's service_tiers[].id whose display name is Fast. `codex debug models` (0.166.0) lists additional_speed_tiers=[\"fast\"] and service_tiers=[{\"id\":\"priority\",\"name\":\"Fast\"}] for gpt-6-astra/gpt-6.1-sol/gpt-6-sol/gpt-5.6-sol. Live local probe 2026-11-05 (gpt-6-astra): the rollout's thread_settings_applied recorded service_tier=priority together with permission_profile=disabled under --dangerously-bypass-approvals-and-sandbox. Per-model availability and quota remain the endpoint's; the tier bills as increased usage."
   },
   "parser": "codex-exec",
   "parser_notes": "codex exec --json emits NDJSON on stdout: thread.started{thread_id} (session handle), turn.started, item.started/item.updated/item.completed (item.type agent_message carries assistant text in item.text; item.type error is a soft in-band error, except that observed startup configuration notices are warnings rather than refusal evidence), turn.completed{usage{input_tokens,cached_input_tokens,output_tokens,...}} (usage source provider), turn.failed and top-level error on failure. finalText = last agent_message (codex's own -o last-message semantics; paidan v0 has no run-dir -o templating). Non-JSON stdout lines, mid-line EOF and unknown TOP-LEVEL event types set degraded (unknown item types are ignored — item families drift fast). All-zero turn.completed usage, alone or mixed with valid rows, yields unavailable usage rather than a precise zero or partial total. Evidence: the retired external-agent-suite codex adapter's analyzeEvents/extractCodexUsage semantics (archived 2026-09-12) + live 0.154.0 runs 2026-09-10.",

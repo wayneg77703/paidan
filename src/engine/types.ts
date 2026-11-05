@@ -57,6 +57,8 @@ export interface RunRequest {
     mode: ModeSelection
     model: string | null
     effort: string | null
+    /** --fast: splice the endpoint's declared fast/priority tier (absent/false = endpoint native default) */
+    fast?: boolean
     /** Configuration at submission; checked again before spawning a bound selection. */
     selection_context?: string
     native_selection?: { connection: string | null; model: string | null; effort: string | null; profile: string | null }

@@ -35,6 +35,8 @@ export interface EndpointManifest {
         resume_argv?: string[]
         /** per-preset argv fragments spliced in front of the template tail */
         mode_args?: Partial<Record<PermissionPreset, string[]>>
+        /** per-preset argv fragments spliced into resume_argv (endpoints that take no -s on resume still accept other tier flags) */
+        resume_mode_args?: Partial<Record<PermissionPreset, string[]>>
         /** {cwd} -> request.cwd; spliced AFTER mode_args so a subcommand in mode_args stays left of it */
         cwd_arg?: string[] | null
         /** per-preset env fragments applied on top of env for that mode */
@@ -76,6 +78,15 @@ export interface EndpointManifest {
         arg?: string[]
         /** env-delivered form (values contain {effort}); applied on top of command.env/mode_env — e.g. kimi KIMI_MODEL_THINKING_EFFORT, which has no CLI flag */
         env?: Record<string, string>
+        status?: string
+        verified_at?: string
+        version?: string
+        notes?: string
+    }
+    /** speed/service-tier selection: `paidan run --fast` splices arg verbatim (no placeholder) */
+    fast?: {
+        /** argv splice for the endpoint's fast/priority tier, e.g. codex -c service_tier="priority" */
+        arg: string[]
         status?: string
         verified_at?: string
         version?: string
@@ -263,6 +274,20 @@ export function validateManifest(value: unknown, source: string): EndpointManife
             throw new ManifestError(`${source}: effort.default must be one of effort.options`)
         }
     }
+    if (m.fast !== undefined) {
+        const fst = m.fast as Record<string, unknown>
+        if (!fst || typeof fst !== 'object' || Array.isArray(fst)) {
+            throw new ManifestError(`${source}: fast must be an object`)
+        }
+        if (!isStringArray(fst.arg) || fst.arg.length === 0) {
+            throw new ManifestError(`${source}: fast.arg must be a non-empty string array`)
+        }
+        for (const key of ['status', 'verified_at', 'version', 'notes'] as const) {
+            if (fst[key] !== undefined && typeof fst[key] !== 'string') {
+                throw new ManifestError(`${source}: fast.${key} must be a string`)
+            }
+        }
+    }
     if (command.resume_argv !== undefined) {
         if (!isStringArray(command.resume_argv) || command.resume_argv.length === 0) {
             throw new ManifestError(`${source}: command.resume_argv must be a non-empty string array`)
@@ -298,6 +323,19 @@ export function validateManifest(value: unknown, source: string): EndpointManife
         for (const [preset, fragment] of Object.entries(command.mode_args)) {
             if (!['read-only', 'workspace-write', 'unattended'].includes(preset) || !isStringArray(fragment)) {
                 throw new ManifestError(`${source}: command.mode_args["${preset}"] must be a string array keyed by a known preset`)
+            }
+        }
+    }
+    if (command.resume_mode_args !== undefined) {
+        if (!isPlainObject(command.resume_mode_args)) {
+            throw new ManifestError(`${source}: command.resume_mode_args must be an object`)
+        }
+        if (command.resume_argv === undefined) {
+            throw new ManifestError(`${source}: command.resume_mode_args requires command.resume_argv`)
+        }
+        for (const [preset, fragment] of Object.entries(command.resume_mode_args)) {
+            if (!['read-only', 'workspace-write', 'unattended'].includes(preset) || !isStringArray(fragment)) {
+                throw new ManifestError(`${source}: command.resume_mode_args["${preset}"] must be a string array keyed by a known preset`)
             }
         }
     }

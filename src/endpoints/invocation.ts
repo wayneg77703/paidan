@@ -141,10 +141,17 @@ function effortArgs(manifest: EndpointManifest, effort: string): string[] {
     return block.arg.map((a) => a.replaceAll('{effort}', effort))
 }
 
+/** --fast: the endpoint's declared speed/priority splice (e.g. codex -c service_tier="priority"). */
+function fastArgs(manifest: EndpointManifest): string[] {
+    if (!manifest.fast) throw new ManifestError(`endpoint ${manifest.name} declares no fast/service-tier selection`)
+    return [...manifest.fast.arg]
+}
+
 /**
  * Build the endpoint argument list (without {bin}; the spawn plan resolves the
  * command). Splice order in front of the template tail: resume, model,
- * add-dirs, mode_args, cwd_arg — flags never land after the prompt value.
+ * effort, fast, add-dirs, mode_args (and resume_mode_args on resume), cwd_arg —
+ * flags never land after the prompt value.
  * Resume semantics (resume_argv replacement vs resume.args splice + re-tiered
  * mode_args) per contracts §6.
  */
@@ -166,6 +173,12 @@ export function buildArgs(manifest: EndpointManifest, request: RunRequest): stri
             insert.push(...modelArg.map((a) => a.replaceAll('{model}', request.model as string)))
         }
         if (request.effort) insert.push(...effortArgs(manifest, request.effort))
+        if (request.fast === true) insert.push(...fastArgs(manifest))
+        // resume_argv endpoints refuse -s, but per-preset resume fragments can
+        // still re-assert a tier (codex: --dangerously-bypass-approvals-and-sandbox)
+        const resumePreset = typeof request.mode === 'string' ? request.mode : null
+        const resumeModeArgs = resumePreset ? manifest.command.resume_mode_args?.[resumePreset] : undefined
+        if (resumeModeArgs) insert.push(...resumeModeArgs)
         const argv = manifest.command.resume_argv.map((a) =>
             a.replaceAll('{session}', request.resume_session as string).replaceAll('{prompt}', request.task_text),
         )
@@ -186,6 +199,7 @@ export function buildArgs(manifest: EndpointManifest, request: RunRequest): stri
         insert.push(...modelArg.map((a) => a.replaceAll('{model}', request.model as string)))
     }
     if (request.effort) insert.push(...effortArgs(manifest, request.effort))
+    if (request.fast === true) insert.push(...fastArgs(manifest))
     const addDirArg = manifest.command.add_dir_arg
     for (const dir of request.add_dirs) {
         if (!addDirArg) throw new ManifestError(`endpoint ${manifest.name} does not support add_dirs`)

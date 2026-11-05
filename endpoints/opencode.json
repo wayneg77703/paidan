@@ -98,7 +98,7 @@
       "verified_at": "2026-09-18",
       "version": "1.18.31"
     },
-    "default_mode": "workspace-write",
+    "default_mode": "unattended",
     "headless_notes": "Default invocation is run --agent build, retaining native permission rules. paidan provides no interactive approval channel. --auto is reserved for an explicitly selected unattended mode; denied actions must not trigger automatic escalation."
   },
   "resume": {

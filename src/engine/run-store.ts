@@ -40,6 +40,7 @@ export interface CreateRunInput {
     mode: ModeSelection
     model: string | null
     effort: string | null
+    fast?: boolean
     selection_context?: string
     native_selection?: RunRequest['native_selection']
     resume_session: string | null
@@ -215,6 +216,7 @@ export class RunStore {
                 mode: input.mode,
                 model: input.model,
                 effort: input.effort,
+                fast: input.fast === true,
                 ...(input.selection_context ? { selection_context: input.selection_context } : {}),
                 ...(input.native_selection ? { native_selection: input.native_selection } : {}),
                 resume_session: input.resume_session,

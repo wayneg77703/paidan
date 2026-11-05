@@ -30,6 +30,7 @@ export async function verbRun(ctx: Ctx, args: string[]): Promise<void> {
             capabilities: { type: 'string' },
             model: { type: 'string' },
             effort: { type: 'string' },
+            fast: { type: 'boolean', default: false },
             native: { type: 'boolean' },
             'selection-context': { type: 'string' },
             resume: { type: 'string' },
@@ -81,6 +82,15 @@ export async function verbRun(ctx: Ctx, args: string[]): Promise<void> {
             ` unsupported: ${perm.missing.join(', ')}`,
         )
     }
+    // --fast is a declared capability, never a silent no-op: an endpoint with no
+    // fast/service-tier splice must say so instead of running at native speed
+    if (values.fast && !manifest.fast) {
+        throw new PaidanError(
+            'FAST_UNSUPPORTED',
+            `endpoint "${manifest.name}" declares no fast/service-tier selection;` +
+            ' omit --fast or pick an endpoint that declares one (codex: -c service_tier="priority")',
+        )
+    }
     // native settings preflight (read-only, soft): missing allow rules warn, never refuse
     if (manifest.native_preflight) {
         const pre = await checkNativePreflight(manifest.native_preflight)
@@ -130,6 +140,7 @@ export async function verbRun(ctx: Ctx, args: string[]): Promise<void> {
             mode,
             model,
             effort,
+            fast: values.fast,
             resume_session: values.resume ?? null,
             run_timeout_sec: runTimeoutSec,
             deliverables: [],
@@ -159,11 +170,14 @@ export async function verbRun(ctx: Ctx, args: string[]): Promise<void> {
     const requestWarnings = [...perm.warnings]
     if (values.resume && manifest.command.resume_argv) {
         // resume_argv endpoints (codex) restore the session's original tier and
-        // take no mode flags: the recorded mode is the request's, not the
-        // effective one — say so instead of implying a re-tier (codex P1-07)
-        requestWarnings.push(
-            `resume on ${manifest.name} restores the endpoint session's original permission tier; the recorded mode (${typeof mode === 'string' ? mode : 'explicit capability set'}) is this request's, not necessarily the effective one`,
-        )
+        // take no -s: unless the manifest declares a resume fragment for this
+        // preset, the recorded mode is the request's, not the effective one
+        const reassertingTier = typeof mode === 'string' && manifest.command.resume_mode_args?.[mode] !== undefined
+        if (!reassertingTier) {
+            requestWarnings.push(
+                `resume on ${manifest.name} restores the endpoint session's original permission tier; the recorded mode (${typeof mode === 'string' ? mode : 'explicit capability set'}) is this request's, not necessarily the effective one`,
+            )
+        }
     }
     const created = await ctx.store.create({
         endpoint: manifest.name,
@@ -173,6 +187,7 @@ export async function verbRun(ctx: Ctx, args: string[]): Promise<void> {
         task_text: taskText,
         mode,
         ...selection,
+        fast: values.fast,
         resume_session: values.resume ?? null,
         run_timeout_sec: runTimeoutSec,
         deliverables: (values.deliverable ?? []).map((p) => ({ path: p, expected: null })),
@@ -184,6 +199,7 @@ export async function verbRun(ctx: Ctx, args: string[]): Promise<void> {
         const mismatch: string[] = []
         if ((created.request.model ?? null) !== model) mismatch.push(`model (run has ${JSON.stringify(created.request.model ?? null)})`)
         if ((created.request.effort ?? null) !== effort) mismatch.push(`effort (run has ${JSON.stringify(created.request.effort ?? null)})`)
+        if ((created.request.fast === true) !== values.fast) mismatch.push(`fast/service tier (run has ${created.request.fast === true})`)
         if (created.request.selection_context !== selectionContext) mismatch.push('native configuration context')
         if (created.request.provider_config !== providerConfig) mismatch.push('ZCode provider config (the existing run keeps its original selection)')
         if ((created.request.resume_session ?? null) !== (values.resume ?? null)) mismatch.push(`resume session (run has ${JSON.stringify(created.request.resume_session ?? null)})`)

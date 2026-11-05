@@ -23,7 +23,7 @@ paidan 是本机委派工具：把任务交给本机已安装的 AI CLI agent �
 
 ## 标准调用循环
 
-1. 派发：任务正文写入 UTF-8 文件后运行 `paidan run --endpoint <name> --cwd <绝对路径> --task-file <任务文件>`；短任务可用 `--task <文本>`。返回即完成派发，**立即保存 `run_id`**。长正文一律用 `--task-file`（argv 投递有长度上限教训）。可选：`--mode <预设>`、`--model <别名>`、`--effort <档位>`（仅声明了 effort 块的端点：claude-code/omp/opencode/codex/kimi-code，档位表见各端点 manifest 或 `paidan doctor`）、`--add-dir <路径>`（可多次）、`--deliverable <相对路径>`（可多次，声明交付物供终态证据核对）。
+1. 派发：任务正文写入 UTF-8 文件后运行 `paidan run --endpoint <name> --cwd <绝对路径> --task-file <任务文件>`；短任务可用 `--task <文本>`。返回即完成派发，**立即保存 `run_id`**。长正文一律用 `--task-file`（argv 投递有长度上限教训）。可选：`--mode <预设>`、`--model <别名>`、`--effort <档位>`（仅声明了 effort 块的端点：claude-code/omp/opencode/codex/kimi-code，档位表见各端点 manifest 或 `paidan doctor`）、`--fast`（用户说 fast/加速/priority 时传：拼接端点声明的 speed tier，codex 是 `-c service_tier="priority"`；端点未声明 fast 就返回 `FAST_UNSUPPORTED`，别自行找替代）、`--add-dir <路径>`（可多次）、`--deliverable <相对路径>`（可多次，声明交付物供终态证据核对）。
 2. 收取：`paidan get <run_id> --wait` 前台阻塞到终态；可加 `--timeout <秒>` 防宿主工具超时。底层 run 是持久的，宿主超时后重新 `get --wait` 即可继续收取，**不重派**。
 3. 取消：仅用户明确要求停止时 `paidan cancel <run_id>`。
 4. 查找历史：`paidan list [--state completed,failed] [--limit N]`。
@@ -56,12 +56,12 @@ paidan 是本机委派工具：把任务交给本机已安装的 AI CLI agent �
 
 ## 权限预设与提交期拒绝
 
-- “跟随原生”仅指连接、模型、强度，不包括交互审批。省略 `--mode` 时按 `defaults.modes.<端点>` → 端点默认选择；内置默认七个端点为 workspace-write，zcode 为 unattended。可用 `--mode` 作本次调整、`defaults.modes` 作持久调整，不自动升权。用户要求只读时显式传 read-only；端点不支持就报告，不回到较宽默认。
-- 无头审批按各家适配：Codex 显式 approval_policy=never；Claude acceptEdits 加 permission-prompts=none（不撤销已有 allow，不提供强制只读）；Kimi print 为 auto；ZCode 仅 yolo；OpenCode build 保留原生规则；OMP write，需审批的执行操作拒绝；DSH 三档显式设置 DSH_PERMISSION_MODE，unattended 对应 danger-full-access + never；AGY unattended 使用原生 --dangerously-skip-permissions，受限模式仍遵循原生规则。无头权限错误先返回宿主处理，不把等待用户/SDK host 确认的交互方式当成可用配置。
+- “跟随原生”仅指连接、模型、强度，不包括交互审批。省略 `--mode` 时按 `defaults.modes.<端点>` → 端点默认选择；内置默认八个端点均为 unattended（全权）；可用 `--mode` 收窄本次、`defaults.modes` 作持久收窄。用户要求只读时显式传 read-only；端点不支持就报告，不回到较宽默认。
+- 无头审批按各家适配（默认均为 unattended）：Codex 用 `--dangerously-bypass-approvals-and-sandbox`（不进沙箱、不弹审批，fresh 与 resume 都带；read-only/workspace-write 仍用 `-s`）；Claude 用 `--permission-mode bypassPermissions`，workspace-write 用 acceptEdits，两者都带 permission-prompts=none（不撤销已有 allow，不提供强制只读）；Kimi 只能沿用原生 `default_permission_mode`（`-p` 不能带 `--auto`/`--yolo`/`--plan`，本机原生为 auto）；ZCode 仅 yolo；OpenCode 用 `build --auto`，workspace-write 不带 --auto；OMP 用 yolo，workspace-write 用 write；DSH 三档显式设置 DSH_PERMISSION_MODE，unattended 对应 danger-full-access + never；AGY 用 accept-edits + 原生 --dangerously-skip-permissions，受限模式只 accept-edits/plan。无头权限错误先返回宿主处理，不把等待用户/SDK host 确认的交互方式当成可用配置。
 - 三预设：`read-only` / `workspace-write` / `unattended`。各端点把预设映射到自己的原生权限模型。
 - 端点无法强制所请预设时**提交期硬拒** `PERMISSION_UNSUPPORTED`（message 列出缺失能力），不会降级偷跑。此时不得改权限重试；报告限制，或换支持该预设的端点。
 - `soft` 能力只记入返回的 `warnings` 字段，任务照跑；含义是端点声称支持但强制力存疑。
-- 预设支持速查（以 `paidan doctor` 实况为准）：kimi-code、claude-code 无 `read-only`；zcode 仅 `unattended`；dsh 支持显式 `unattended`；omp 的 `workspace-write` 不含 shell.exec（shell 需 `unattended`）；agy 的 shell.exec 为 `soft`。
+- 预设支持速查（以 `paidan doctor` 实况为准）：kimi-code、claude-code 无 `read-only`；kimi 的三档都取决于原生 `default_permission_mode`（`-p` 不能与 `--auto`/`--yolo`/`--plan` 组合）；zcode 仅 `unattended`；dsh 支持显式 `unattended`；omp 的 `workspace-write` 不含 shell.exec（shell 需 `unattended`）；agy 的 shell.exec 为 `soft`。
 
 ## 终态判读纪律（证据优先）
 
@@ -80,7 +80,7 @@ paidan 是本机委派工具：把任务交给本机已安装的 AI CLI agent �
 ## 续接（resume）
 
 - `paidan run --endpoint <name> --cwd <与首次相同> --resume <session_handle> --task-file <新任务>`；`session_handle` 取自上次 `get` 结果的 `result.session_handle`（或 `run.session.handle`）。
-- resume 的权限档分两类端点：**恢复原档型**（codex `exec resume` 不收 `-s`/`--add-dir`，恢复会话原 sandbox，本次 `--mode` 只记在请求里不生效，提交回执会带警告）；**重定档型**（claude 等 flag 拼接路径会重传本次 mode；agy 本次调用可重新定档）。kimi/zcode 会话按 cwd 绑定，必须同 cwd。dsh 0.2 headless 支持显式 session handle 续接，要求相同 cwd 与兼容 profile，未知句柄直接拒绝；不保证后台子任务收尾。
+- resume 的权限档分三类端点：**恢复原档型**（codex `exec resume` 不收 `-s`/`--add-dir`，恢复会话原 sandbox）；**恢复原档但可重述型**（codex 0.166 起 resume 接受 `--dangerously-bypass-approvals-and-sandbox`，manifest 的 `resume_mode_args.unattended` 会重新声明无沙箱，因此 unattended resume 仍是全权；read-only/workspace-write resume 保持原档并带警告）；**重定档型**（claude 等 flag 拼接路径会重传本次 mode；agy 本次调用可重新定档）。kimi/zcode 会话按 cwd 绑定，必须同 cwd。dsh 0.2 headless 支持显式 session handle 续接，要求相同 cwd 与兼容 profile，未知句柄直接拒绝；不保证后台子任务收尾。
 
 ## 红线（不可越过）
 
@@ -91,7 +91,7 @@ paidan 是本机委派工具：把任务交给本机已安装的 AI CLI agent �
 
 ## 错误处理
 
-先读 `error.code` + `error.message`，不只看进程退出码。常见码：`ENDPOINT_UNKNOWN` / `ENDPOINT_DISABLED`（未在 config 启用）/ `PERMISSION_UNSUPPORTED` / `MODE_INVALID` / `TASK_REQUIRED` / `TASK_TOO_LONG`（argv 投递端点的最终命令行超长——缩短正文或改用 stdin/file 投递的端点；`--task-file` 只改变 paidan 读正文的方式，**不解除** argv 端点的长度上限）/ `SPAWN_UNSUPPORTED`（端点只能经 cmd shim 解析且为 argv 投递，按 message 设 overrides.bin 或装原生 exe）/ `MODEL_UNSUPPORTED`（端点无 headless 模型选择却配了模型，按 message 从 config 删除对应键）/ `EFFORT_UNSUPPORTED`（端点无 effort 选择）/ `EFFORT_INVALID`（档位不在端点 options 内）/ `RUN_NOT_FOUND` / `CONFIG_INVALID` / `WORKER_SPAWN_FAILED`。端点相关问题先 `paidan doctor` 看探测状态、`drift` 与 `issues`，再决定报告或修复；`get --wait` 返回 `attention` 或 `needs_attention` 时立即向用户报告（worker 已失联，不会自愈）。
+先读 `error.code` + `error.message`，不只看进程退出码。常见码：`ENDPOINT_UNKNOWN` / `ENDPOINT_DISABLED`（未在 config 启用）/ `PERMISSION_UNSUPPORTED` / `MODE_INVALID` / `TASK_REQUIRED` / `TASK_TOO_LONG`（argv 投递端点的最终命令行超长——缩短正文或改用 stdin/file 投递的端点；`--task-file` 只改变 paidan 读正文的方式，**不解除** argv 端点的长度上限）/ `SPAWN_UNSUPPORTED`（端点只能经 cmd shim 解析且为 argv 投递，按 message 设 overrides.bin 或装原生 exe）/ `MODEL_UNSUPPORTED`（端点无 headless 模型选择却配了模型，按 message 从 config 删除对应键）/ `EFFORT_UNSUPPORTED`（端点无 effort 选择）/ `EFFORT_INVALID`（档位不在端点 options 内）/ `FAST_UNSUPPORTED`（端点未声明 fast 选择，去掉 `--fast` 或换端点）/ `RUN_NOT_FOUND` / `CONFIG_INVALID` / `WORKER_SPAWN_FAILED`。端点相关问题先 `paidan doctor` 看探测状态、`drift` 与 `issues`，再决定报告或修复；`get --wait` 返回 `attention` 或 `needs_attention` 时立即向用户报告（worker 已失联，不会自愈）。
 
 
 ### 额度、登录或模型配置失败时

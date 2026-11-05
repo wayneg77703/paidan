@@ -51,6 +51,7 @@ The command returns a `run_id`. Use it to retrieve results or cancel. CLI output
 | List recent tasks | `paidan list` |
 | Cancel a task | `paidan cancel <run_id>` |
 | Read a longer task from a file | `paidan run --endpoint codex --cwd . --task-file task.md` |
+| Run codex on the fast tier | `paidan run --endpoint codex --cwd . --fast --task-file task.md` |
 | Inspect model candidates | `paidan models --endpoint codex` |
 | Check an endpoint's entry and configuration | `paidan doctor --endpoint codex` |
 | Show command options | `paidan help run` |
@@ -82,9 +83,11 @@ The program changes only selected endpoints. Follow native defaults or choose a 
 
 A dedicated ZCode file may contain a local copy of the selected API key; setup explains this and asks for approval, preserving the original configuration. DSH native-default changes also disclose their wider impact before the program edits a supported configuration format.
 
-Model settings and execution permissions are separate. Defaults generally permit workspace edits; ZCode uses the broader `yolo` mode. Explicitly request read-only when needed; see [endpoint permission support](INSTALL.en.md#headless-permissions-are-separate-defaults). Codex disables interactive approval, and Claude Code denies operations that require a prompt so the host can handle them without a headless task waiting for input.
+Model settings and execution permissions are separate. The default is `unattended`: each endpoint maps it to its own full-access tier (codex without a sandbox, ZCode `yolo`, Claude `bypassPermissions`, OMP `yolo`, …); ask for read-only or workspace-write to narrow. See [endpoint permission support](INSTALL.en.md#headless-permissions-are-separate-defaults). Headless tasks never wait for user input.
 
-For maximum headless permissions, select `mode: "unattended"` through setup without changing native interactive settings or model choices. Version 0.1.13 explicitly maps all three DSH permission environments (maximum: `danger-full-access`) and adds AGY's `--dangerously-skip-permissions`. Permission-only setup preserves existing entry paths. Kimi 2.2.0 print already forces auto and cannot be combined with `--auto`. On 2026-10-15, DSH 0.2.0rc2 passed a live maximum-permission shell write and P1/P2/P3 probes; AGY 1.3.5 accepted the flag but account eligibility blocked live execution.
+For maximum headless permissions, select `mode: "unattended"` through setup without changing native interactive settings or model choices. From 0.1.15, codex unattended uses `--dangerously-bypass-approvals-and-sandbox` (fresh and resume runs stay outside the sandbox; read-only/workspace-write keep the native `-s`). Version 0.1.13 explicitly maps all three DSH permission environments (maximum: `danger-full-access`) and adds AGY's `--dangerously-skip-permissions`. Permission-only setup preserves existing entry paths. Kimi 2.2.0 print already forces auto and cannot be combined with `--auto`. On 2026-10-15, DSH 0.2.0rc2 passed a live maximum-permission shell write and P1/P2/P3 probes; AGY 1.3.5 accepted the flag but account eligibility blocked live execution.
+
+When the user asks for fast, accelerated, or priority, add `--fast` to the run. codex splices `-c service_tier="priority"` (the catalog tier named Fast, billed as increased usage, available only for models that declare it); an endpoint without a fast block refuses with `FAST_UNSUPPORTED` rather than silently running at native speed.
 
 ## When a task fails
 

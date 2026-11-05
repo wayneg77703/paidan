@@ -76,20 +76,22 @@ Give a valid example: `paidan run --endpoint <name> --task "task description"`. 
 
 ## Headless permissions are separate defaults
 
-Keep the established endpoint mappings: seven endpoints default to workspace-write; ZCode defaults to unattended. This controls delegation without changing the user's interactive CLI approval settings. Native deny/organization policies still apply, and equal preset names do not imply equal OS-level sandboxing.
+All eight shipped endpoints default to unattended (full access); narrow a run with --mode read-only|workspace-write or change defaults.modes. This controls delegation without changing the user's interactive CLI approval settings. Native deny/organization policies still apply, and equal preset names do not imply equal OS-level sandboxing.
 
 | Endpoint | Default invocation and approval handling |
 |---|---|
-| kimi-code | Native print-mode auto permission; no enforceable headless read-only preset. |
-| codex | exec -s workspace-write with approval_policy=never, including never on resume. Interactive on-request is not inherited; restricted actions fail. Resume retains the original session sandbox. |
-| claude-code | Print mode acceptEdits plus permission-prompts=none. Operations needing host approval are denied, but native allow rules still apply. No-prompt is not enforced read-only: paidan rejects read-only requests for this endpoint rather than modifying user allow rules. |
+| kimi-code | Print mode only inherits native default_permission_mode: 2.5.0 rejects --prompt combined with --auto/--yolo/--plan (verified 2026-11-05), so paidan splices no permission flag. This machine carries auto (never-ask) = full access; a manual/plan native default cannot be widened here. No enforceable headless read-only preset. |
+| codex | unattended (default) uses --dangerously-bypass-approvals-and-sandbox (no sandbox, no approvals) on fresh and resume runs alike, while read-only/workspace-write keep the native -s; approval_policy=never is explicit. Resume restores the original sandbox; resume_mode_args.unattended re-asserts no-sandbox only for unattended and other presets still restore the old tier with a warning. |
+| claude-code | unattended (default) uses --permission-mode bypassPermissions, workspace-write uses acceptEdits; both pass permission-prompts=none, so operations needing host approval are denied while native allow rules still apply. paidan rejects read-only requests for this endpoint rather than modifying user allow rules. |
 | zcode | Native yolo, paidan unattended, is the only supported headless mode. Explicit read-only/workspace-write requests are rejected, not converted to yolo. |
-| opencode | run --agent build with native permission rules. No interactive approval channel is provided; --auto requires an explicit unattended selection. |
-| omp | Print mode approval-mode=write. This tier allows reads/writes; exec-tier approval requests fail closed. Native deny rules remain effective; yolo requires an explicit selection. |
+| opencode | unattended (default) uses run --agent build --auto (auto-approves what native rules do not deny); workspace-write uses run --agent build alone; --agent plan is read-only but unverified. |
+| omp | unattended (default) uses -p --approval-mode yolo; workspace-write uses write (exec-tier approval requests fail closed); read-only uses always-ask with a restricted tool set. Native deny rules remain effective. |
 | dsh | Native headless profile; each preset explicitly sets DSH_PERMISSION_MODE. unattended selects danger-full-access with approval=never; restricted modes retain native fail-closed escalation. No invented permission flags. |
 | agy | Defaults to accept-edits with native allow rules; explicit unattended also passes --dangerously-skip-permissions (flag verified with 1.3.5; live execution blocked by account eligibility). Declared soft enforcement remains soft. |
 
 Use these defaults without mandatory per-endpoint permission menus; tell users they can adjust them. A one-run change uses --mode; a persistent change uses endpoints.<endpoint>.mode in setup choices; the program writes defaults.modes. Precedence: explicit --mode → defaults.modes → endpoint default. Unsupported selections fail without fallback or escalation. Explicit read-only task scope requires an explicit read-only preset; defaults do not expand the authorized task scope.
+
+The speed tier has a single switch, --fast, and no config default key. It splices the endpoint's declared fast fragment (codex: -c service_tier="priority", the catalog tier displayed as Fast, billed as increased usage and only available for models that declare it) on fresh and resume runs. An endpoint without a fast block refuses the run with FAST_UNSUPPORTED instead of silently running at native speed. When the user says fast, accelerated, or priority, the host should pass --fast.
 
 ## Endpoint-specific configuration
 

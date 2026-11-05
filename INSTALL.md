@@ -87,20 +87,22 @@ confirmation 是内部校验值，不让用户抄写。程序重新检查选择�
 
 ## 无头权限默认：与模型默认分开
 
-采用项目现有用法：七个端点默认 `workspace-write`，ZCode 默认 `unattended`。这是 paidan 的委派配置，不要求把用户平常手动使用 CLI 的审批模式一起改掉。端点的原生 deny/组织策略仍可能拒绝操作；同名预设也不代表各 CLI 都提供相同的系统级隔离。
+内置默认：八个端点均为 `unattended`（全权）；要收窄时显式 `--mode read-only|workspace-write` 或改 `defaults.modes`。这是 paidan 的委派配置，不要求把用户平常手动使用 CLI 的审批模式一起改掉。端点的原生 deny/组织策略仍可能拒绝操作；同名预设也不代表各 CLI 都提供相同的系统级隔离。
 
 | 端点 | 默认无头调用与审批处理 |
 |---|---|
-| kimi-code | `-p` 的原生 auto 权限。没有可强制的 headless 只读档，不伪造它。 |
-| codex | `exec -s workspace-write`，调用时明确设置 `approval_policy=never`，不会继承交互式 `on-request`。越界操作被拒绝，结果由宿主处理。resume 仍恢复原会话 sandbox，不能靠本次 mode 改掉旧会话的权限。 |
-| claude-code | `-p --permission-mode acceptEdits --permission-prompts none`。可自动编辑的操作照常执行，原本需要询问 host 的操作直接拒绝。原生已有 allow 仍然有效，所以“不询问”不是强制只读；paidan 不支持该端点的 read-only 请求，不修改用户 allow 规则来模拟只读。 |
+| kimi-code | `-p` 只能沿用原生 `default_permission_mode`：2.5.0 拒绝 `--prompt` 与 `--auto`/`--yolo`/`--plan` 组合（实测 2026-11-05），paidan 不插任何权限 flag。本机原生为 `auto`（Never Ask）＝全权；原生若改成 manual/plan，paidan 无法在此端点放宽。没有可强制的只读档，不伪造。 |
+| codex | unattended（默认）用 `--dangerously-bypass-approvals-and-sandbox`（不进沙箱、不弹审批），fresh 与 resume 都带；read-only/workspace-write 用原生 `-s`。调用时明确 `approval_policy=never`，不继承交互式 `on-request`。resume 默认恢复原会话 sandbox，`resume_mode_args.unattended` 只在 unattended 时重新声明无沙箱，其他档位仍恢复旧档并带警告。 |
+| claude-code | unattended（默认）用 `--permission-mode bypassPermissions`，workspace-write 用 `acceptEdits`，两者都带 `--permission-prompts none`（原本需询问 host 的操作直接拒绝）。原生已有 allow 仍然有效；paidan 不支持该端点 read-only，不修改用户 allow 规则来模拟只读。 |
 | zcode | 唯一支持的无头档为 `--mode yolo`，对应 paidan 默认 `unattended`。不采用可能等待审批的 plan/edit，也不把用户明确的只读要求改成 yolo。 |
-| opencode | `run --agent build`，保留原生 permission 规则；paidan 不提供交互审批通道，不默认添加 `--auto`。需要调整时由用户选择。 |
-| omp | `-p --approval-mode write`。允许该档的读写，需审批的 shell 等操作在无头模式下拒绝；需要 yolo 时由用户明确调整。 |
+| opencode | unattended（默认）用 `run --agent build --auto`（自动批准未被显式拒绝的权限，原生 deny 仍生效）；workspace-write 只 `run --agent build`，保留原生规则；`--agent plan` 为只读（标记 unverified）。 |
+| omp | unattended（默认）用 `-p --approval-mode yolo`；workspace-write 用 `write`（需审批的 shell 等在无头下拒绝）；read-only 用 always-ask 并限制工具集。 |
 | dsh | `--profile headless`，三档通过 `DSH_PERMISSION_MODE` 显式设置 read-only/workspace-write/danger-full-access；unattended 使用原生 approval=never，无需交互审批，不向任务参数插入权限 flag。 |
-| agy | 默认 `--mode accept-edits`，配合原生 allow 规则；显式 unattended 另外传 `--dangerously-skip-permissions`（1.3.5 引入，2026-10-27 在 1.4.8 的 `--help` 复核仍存在；真实执行仍受账号资格限制）。已标为 soft 的能力仍保持该标记。 |
+| agy | unattended（默认）用 `--mode accept-edits --dangerously-skip-permissions`（1.3.5 引入，2026-10-27 在 1.4.8 的 `--help` 复核仍存在；真实执行仍受账号资格限制）；workspace-write 只 `--mode accept-edits` 配合原生 allow；read-only 用 `--mode plan`（soft）。已标为 soft 的能力仍保持该标记。 |
 
 直接采用默认即可，不要求用户先学会这些参数。需要调整时，本次调用使用 `--mode read-only|workspace-write|unattended`；持久调整使用 setup choices 中的 `endpoints.<endpoint>.mode`，由程序写入 `defaults.modes`。优先级为本次 `--mode` → `defaults.modes` → 端点默认。端点不支持用户所选档位时直接报告，不回退或升权。任务本身明确要求只读时，宿主应显式选择只读；默认权限不是扩大任务范围的授权。
+
+速度档只有 `--fast` 一个开关，不写 config 默认：传了就把端点声明的 fast 片段拼进命令（codex 为 `-c service_tier="priority"`，即模型目录里显示 Fast 的档位，按更高用量计费，是否可用取决于该模型），fresh 与 resume 都生效；端点未声明 fast 时提交期直接返回 `FAST_UNSUPPORTED`，不静默按普通速度跑。用户说 fast、加速或 priority 时，宿主应在 `run` 里传 `--fast`。
 
 ## 各端点的配置方式
 

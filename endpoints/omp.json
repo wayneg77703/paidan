@@ -95,7 +95,7 @@
       "verified_at": "2026-09-10",
       "version": "18.1.16"
     },
-    "default_mode": "workspace-write",
+    "default_mode": "unattended",
     "headless_notes": "Print mode defaults to approval-mode=write. Reading/writing is allowed by that tier; exec-tier approval requests fail closed in headless mode. Native deny rules still apply; no OS filesystem sandbox is claimed. yolo is an explicit unattended selection."
   },
   "resume": {
