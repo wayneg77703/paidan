@@ -187,7 +187,7 @@ setup 不覆盖原始 v2/provider_config.json；专用文件和备份留在原�
 
 ### 旧版本迁移
 
-0.1.8 的 app-server 适配已移除。旧 `defaults.models.zcode` / `defaults.efforts.zcode` 需经用户确认转成专用 JSON，再移除这些已不支持的 paidan 覆盖；不静默删掉后改用另一连接。旧 `zapi_` 会话不能直接交给 print 续接，保留旧结果并新建 print 会话。
+旧 `defaults.models.zcode` / `defaults.efforts.zcode` 需经用户确认转成专用 JSON，再移除这些已不支持的 paidan 覆盖；不静默删掉后改用另一连接。旧 `zapi_` 会话不能直接交给 print 续接，保留旧结果并新建 print 会话。
 
 当前版本直接读取 `v2/provider_config.json`，不需要复制到 cli，更不能拿它覆盖 `cli/config.json`。旧注册表不在当前程序写入支持范围，使用原生设置或兼容版本处理，不让 agent 搬运旧配置；历史合并办法不是通用 OAuth 修复方案。
 

@@ -73,7 +73,7 @@ Behavior conclusions always carry a version + date. After upgrading an agent CLI
 
 ## Recalibration SOP (endpoint upgrades)
 
-The goal is not permission governance for its own sake — it is an honest, current record of how each agent behaves when delegated, plus code/manifests that match the installed version. This loop is designed to be driven by an AI agent end to end; the agy 1.2.0 calibration (2026-09-10) is the reference execution.
+The goal is not permission governance for its own sake — it is an honest, current record of how each agent behaves when delegated, plus code/manifests that match the installed version. This loop is designed to be driven by an AI agent end to end.
 
 1. **Detect drift**: `paidan doctor` — drift = the installed version is **not in** a manifest's verified version set (not merely "newer than"); doctor does detection + version comparison, `probe` does behavior verification.
 2. **Probe**: `paidan probe --endpoint <name>` (P1 write / P2 read-only refusal / P3 resume). All pass → **confirm the `verified_at_refresh` receipt in the probe result before stopping** (manifest writes can fail); only then is the refresh done.

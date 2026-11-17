@@ -165,7 +165,7 @@ A missing/invalid file, auth/quota or task failure never automatically switches 
 
 ### Migration
 
-The 0.1.8 app-server adapter is removed. With user confirmation, move defaults.models.zcode/defaults.efforts.zcode into a dedicated JSON, then remove those unsupported overrides. Never silently discard them and dispatch elsewhere. Old zapi_ handles cannot resume through print; retain old results and start a new print session.
+With user confirmation, move defaults.models.zcode/defaults.efforts.zcode into a dedicated JSON, then remove those unsupported overrides. Never silently discard them and dispatch elsewhere. Old zapi_ handles cannot resume through print; retain old results and start a new print session.
 
 Current bundles already read v2/provider_config.json. Do not copy it into cli or overwrite cli/config.json. Legacy registries are outside the program writer’s supported scope: use native settings or a compatible version, never an agent-written credential merge.
 
