@@ -18,6 +18,7 @@ import type { DeliverableEvidence, RunEvent, RunRequest, RunResult, TerminalStat
 import { UsageDb } from './engine/usage-db.js'
 import { buildArgs, buildEnv, withPromptCwdHint } from './endpoints/invocation.js'
 import { prepareEndpointRuntime, createEndpointParser, loadParserModule } from './endpoints/adapters.js'
+import { detectAgyPrintTimeout } from './endpoints/inspection.js'
 import { EndpointRegistry, ManifestError } from './endpoints/registry.js'
 import { cmdShimRefusalMessage, finalSpawnArgs, needsVerbatimArgs, planEndpointSpawn } from './endpoints/spawn.js'
 
@@ -149,7 +150,11 @@ async function main(): Promise<number> {
         if (hint.appended) {
             await store.appendEvent(runId, { ts: now(), type: 'note', note: 'prompt_cwd_hint appended' })
         }
-        let args = buildArgs(manifest, delivery)
+        const endpointEnv = buildEnv(manifest, process.env, request.mode, request.effort)
+        const agyPrintTimeout = manifest.name === 'agy' && manifest.command.argv.includes('{agy_print_timeout}')
+            ? await detectAgyPrintTimeout(manifest, plan, endpointEnv)
+            : undefined
+        let args = buildArgs(manifest, delivery, agyPrintTimeout)
         if (manifest.command.prompt_delivery === 'file') {
             const promptPath = nodePath.join(store.runDir(runId), 'prompt.txt')
             await fs.writeFile(promptPath, delivery.task_text, 'utf8')
@@ -162,7 +167,11 @@ async function main(): Promise<number> {
             return fail('SPAWN_UNSUPPORTED', err instanceof Error ? err.message : String(err))
         }
         const useStdin = manifest.command.prompt_delivery === 'stdin'
-        const runtime = await prepareEndpointRuntime(manifest, plan, buildEnv(manifest, process.env, request.mode, request.effort), request.cwd, request.provider_config)
+        const runtime = await prepareEndpointRuntime(manifest, plan, endpointEnv, request.cwd, request.provider_config)
+
+        if (existsSync(store.cancelMarkerPath(runId))) {
+            return finalizeCancelled(store, runId, request.endpoint, request.model, null, 'cancel requested before endpoint spawn', redactor)
+        }
 
         const child = spawn(plan.command, spawnArgs, {
             cwd: request.cwd,

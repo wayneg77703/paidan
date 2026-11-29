@@ -29,11 +29,11 @@ Terminal users can optionally run `paidan init`. If Windows blocks `.ps1`, use t
 
 ## Use it
 
-Once the host has the skill, state the task, endpoint and scope:
+Once the host has the skill, explicitly name paidan and state the task, endpoint and scope. Other delegation or subagent requests do not automatically use this channel; follow-up queries, resume requests and cancellation for existing paidan runs still use the skill.
 
 > Use paidan to ask Codex for a read-only review of this project. Summarize its findings when finished.
 
-> Delegate this error to Kimi Code. It may edit this project and run tests.
+> Use paidan to delegate this error to Kimi Code. It may edit this project and run tests.
 
 > Check whether the previous task finished; if it is still running, keep waiting.
 
@@ -44,6 +44,8 @@ paidan run --endpoint codex --cwd . --mode read-only --task "Review this project
 ```
 
 The command returns a `run_id`. Use it to retrieve results or cancel. CLI output is JSON.
+
+A run defaults to a 180-minute (10,800-second) limit. Use `--run-timeout <seconds>` to set the engine limit for one run, or pass `0` to disable the engine limit. OMP has its own 180-minute limit. Paidan passes a 30-minute native limit to AGY versions before 1.2.6. The `--timeout` option of `paidan get --wait` limits how long that command waits.
 
 | Action | Command |
 |---|---|

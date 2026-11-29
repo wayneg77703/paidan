@@ -32,9 +32,9 @@ export interface PaidanConfig {
 export const DEFAULT_TTL_DAYS = 30
 
 /** Engine wall-clock cap per run when neither the flag nor config overrides it. */
-export const DEFAULT_RUN_TIMEOUT_SEC = 1800
+export const DEFAULT_RUN_TIMEOUT_SEC = 10_800
 
-/** Effective run timeout: CLI flag ?? config defaults.run_timeout_sec ?? 1800; 0 disables. */
+/** Effective run timeout: CLI flag, then config, then the built-in default. Zero disables it. */
 export function effectiveRunTimeoutSec(flag: number | null, config: PaidanConfig): number {
     return flag ?? config.defaults.run_timeout_sec ?? DEFAULT_RUN_TIMEOUT_SEC
 }

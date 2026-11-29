@@ -10,7 +10,7 @@ import * as nodePath from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { test } from 'node:test'
-import { effectiveRunTimeoutSec, loadConfig, DEFAULT_RUN_TIMEOUT_SEC } from '../dist/engine/config.js'
+import { effectiveRunTimeoutSec, loadConfig } from '../dist/engine/config.js'
 import { waitForWorkerExit } from './helpers/worker.mjs'
 
 const execFileAsync = promisify(execFile)
@@ -84,7 +84,7 @@ test('run timeout kills the endpoint tree -> failed + "run timeout after Ns" not
     }
 })
 
-test('default timeout lands in request.json; --run-timeout overrides it; negatives are rejected', async () => {
+test('run stores the built-in and configured timeouts and rejects negative flags', async () => {
     const root = await fs.mkdtemp(nodePath.join(os.tmpdir(), 'paidan-timeout-flag-'))
     try {
         const { work, env } = await sleeperEnv(root)
@@ -92,26 +92,93 @@ test('default timeout lands in request.json; --run-timeout overrides it; negativ
         assert.equal(bad.ok, false)
         assert.equal(bad.error.code, 'ARGS_INVALID')
 
-        // config default wins when no flag is given
+        async function assertRunTimeout(expected) {
+            const run = await paidan(env, ['run', '--endpoint', 'fake-sleeper', '--cwd', work, '--task', 'x'])
+            assert.equal(run.ok, true, JSON.stringify(run))
+            try {
+                const requestPath = nodePath.join(env.PAIDAN_DATA_DIR, 'runs', run.run_id, 'request.json')
+                const request = JSON.parse(await fs.readFile(requestPath, 'utf8'))
+                assert.equal(request.run_timeout_sec, expected)
+            } finally {
+                await paidan(env, ['cancel', run.run_id])
+                await waitForWorkerExit(env.PAIDAN_DATA_DIR, run.run_id)
+            }
+        }
+
+        await assertRunTimeout(10_800)
+
         const home = nodePath.join(root, 'home')
         await fs.mkdir(home, { recursive: true })
         await fs.writeFile(nodePath.join(home, 'config.json'), JSON.stringify({ defaults: { run_timeout_sec: 42 } }))
-        const run = await paidan(env, ['run', '--endpoint', 'fake-sleeper', '--cwd', work, '--task', 'x'])
-        assert.equal(run.ok, true, JSON.stringify(run))
-        const req = JSON.parse(await fs.readFile(nodePath.join(root, 'data', 'runs', run.run_id, 'request.json'), 'utf8'))
-        assert.equal(req.run_timeout_sec, 42)
-        await paidan(env, ['cancel', run.run_id])
-        await waitForWorkerExit(env.PAIDAN_DATA_DIR, run.run_id)
+        await assertRunTimeout(42)
     } finally {
         await fs.rm(root, { recursive: true, force: true })
     }
 })
 
-test('effectiveRunTimeoutSec: flag ?? config ?? 1800; 0 disables and is honored', () => {
+test('effectiveRunTimeoutSec: the flag overrides config and zero disables the engine cap', () => {
     const bare = loadConfig(nodePath.join(os.tmpdir(), 'definitely-missing', 'config.json'))
-    assert.equal(effectiveRunTimeoutSec(null, bare), DEFAULT_RUN_TIMEOUT_SEC)
+    assert.equal(effectiveRunTimeoutSec(null, bare), 10_800)
     const withConfig = { ...bare, defaults: { ...bare.defaults, run_timeout_sec: 7 } }
     assert.equal(effectiveRunTimeoutSec(null, withConfig), 7)
     assert.equal(effectiveRunTimeoutSec(3, withConfig), 3)
     assert.equal(effectiveRunTimeoutSec(0, withConfig), 0)
+})
+
+test('AGY fresh runs and resumes use the engine cap on current versions and keep the legacy fallback', async () => {
+    const root = await fs.mkdtemp(nodePath.join(os.tmpdir(), 'paidan-agy-timeout-'))
+    try {
+        const work = nodePath.join(root, 'work')
+        const endpointsDir = nodePath.join(root, 'endpoints')
+        await fs.mkdir(work)
+        await fs.mkdir(endpointsDir)
+
+        const bin = nodePath.join(root, 'fake-agy.cjs')
+        await fs.writeFile(bin, `
+const args = process.argv.slice(2)
+if (args[0] === '--version') {
+    if (process.env.AGY_CLI_DISABLE_AUTO_UPDATE !== 'true') process.exit(1)
+    process.stdout.write(process.env.TEST_AGY_VERSION + '\\n')
+} else {
+    require('node:fs').writeFileSync('argv.json', JSON.stringify(args))
+    const id = 'test-session'
+    console.log(JSON.stringify({ event: 'init', conversation_id: id, init: {} }))
+    console.log(JSON.stringify({ event: 'result', result: { status: 'SUCCESS', conversation_id: id, response: 'done' } }))
+}
+`)
+        const manifest = JSON.parse(await fs.readFile(nodePath.join(repoRoot, 'endpoints', 'agy.json'), 'utf8'))
+        manifest.detect.bin = bin
+        delete manifest.native_preflight
+        await fs.writeFile(nodePath.join(endpointsDir, 'agy.json'), JSON.stringify(manifest))
+
+        const env = {
+            ...process.env,
+            PAIDAN_HOME: nodePath.join(root, 'home'),
+            PAIDAN_HOST_HOME: nodePath.join(root, 'hosts'),
+            PAIDAN_DATA_DIR: nodePath.join(root, 'data'),
+            PAIDAN_ENDPOINTS_DIR: endpointsDir,
+        }
+        for (const [version, extraArgs, expected] of [
+            ['1.2.6', [], '0s'],
+            ['1.5.17', ['--resume', 'test-session'], '0s'],
+            ['1.2.5', [], '30m'],
+            ['', [], '30m'],
+            ['1.3', [], '30m'],
+            ['2', [], '30m'],
+            ['1.5.17unknown', [], '30m'],
+        ]) {
+            const workerEnv = { ...env, TEST_AGY_VERSION: version }
+            const submitted = await paidan(workerEnv, ['run', '--endpoint', 'agy', '--cwd', work, '--task', 'x', ...extraArgs])
+            assert.equal(submitted.ok, true, JSON.stringify(submitted))
+            const got = await paidan(workerEnv, ['get', submitted.run_id, '--wait', '--timeout', '15'])
+            assert.equal(got.run?.state, 'completed', JSON.stringify(got))
+            await waitForWorkerExit(env.PAIDAN_DATA_DIR, submitted.run_id)
+
+            const argv = JSON.parse(await fs.readFile(nodePath.join(work, 'argv.json'), 'utf8'))
+            assert.equal(argv.filter((arg) => arg === '--print-timeout').length, 1)
+            assert.equal(argv[argv.indexOf('--print-timeout') + 1], expected, `AGY version "${version}"`)
+        }
+    } finally {
+        await fs.rm(root, { recursive: true, force: true })
+    }
 })

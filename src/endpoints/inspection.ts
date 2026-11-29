@@ -9,12 +9,13 @@ import type { NativeDefaults } from './parser-api.js'
 import { finalSpawnArgs, needsVerbatimArgs, type SpawnPlan } from './spawn.js'
 const execFileAsync = promisify(execFile)
 
-export async function detectVersion(manifest: EndpointManifest, plan: SpawnPlan, onError?: (reason: string) => void): Promise<string | null> {
+export async function detectVersion(manifest: EndpointManifest, plan: SpawnPlan, onError?: (reason: string) => void, env?: NodeJS.ProcessEnv): Promise<string | null> {
     try {
         const r = await execFileAsync(
             plan.command,
             finalSpawnArgs(plan, manifest.detect.version_args ?? ['--version']),
             {
+                env,
                 timeout: 5_000,
                 windowsHide: true,
                 windowsVerbatimArguments: needsVerbatimArgs(plan),
@@ -30,6 +31,18 @@ export async function detectVersion(manifest: EndpointManifest, plan: SpawnPlan,
         onError?.(failure.killed ? '版本检测超时（5 秒）' : `版本检测命令失败（${failure.code ?? '未知原因'}）`)
         return null
     }
+}
+
+/** AGY 1.2.6 introduced unlimited print mode. Keep the old flag for earlier or unreadable versions. */
+export async function detectAgyPrintTimeout(manifest: EndpointManifest, plan: SpawnPlan, env: NodeJS.ProcessEnv): Promise<'0s' | '30m'> {
+    const version = await detectVersion(manifest, plan, undefined, env)
+    const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version ?? '')
+    if (!match) return '30m'
+    const parts = match.slice(1).map(Number)
+    if (!parts.every(Number.isSafeInteger)) return '30m'
+    const [major, minor, patch] = parts
+    const supportsUnlimited = major > 1 || (major === 1 && (minor > 2 || (minor === 2 && patch >= 6)))
+    return supportsUnlimited ? '0s' : '30m'
 }
 
 /** Read-only native-defaults probe (the model/effort the endpoint's own home currently carries); null = no probed surface. */

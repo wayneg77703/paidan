@@ -2,6 +2,7 @@
 // CLI entry: route commands and render JSON errors; workflows live in commands/.
 import * as fs from 'node:fs/promises'
 import * as nodePath from 'node:path'
+import { DEFAULT_RUN_TIMEOUT_SEC } from './engine/config.js'
 import { PaidanError } from './engine/errors.js'
 import { reconcileRuns } from './engine/reconcile.js'
 import { emitOk, emitError, makeCtx, pkgRoot } from './commands/context.js'
@@ -32,7 +33,7 @@ const VERB_HELP: Record<string, string> = {
         '  [--effort <level>] [--fast] [--native] [--selection-context <context>] [--resume <session_handle>] [--add-dir <path>]... [--deliverable <rel>]...\n' +
         '  --fast splices the endpoint-declared speed tier (codex: -c service_tier="priority");\n' +
         '  endpoints without a fast block reject the run with FAST_UNSUPPORTED\n' +
-        '  [--run-timeout <sec>] (0 disables; default 1800 or defaults.run_timeout_sec)',
+        `  [--run-timeout <sec>] (uses defaults.run_timeout_sec or ${DEFAULT_RUN_TIMEOUT_SEC}. Use 0 to disable the engine cap.)`,
     get: 'get <run_id> [--wait] [--timeout <sec>]\n' +
         '  --wait blocks until terminal/attention or --timeout; attention returns immediately',
     cancel: 'cancel <run_id>   (explicit only; no-op on terminal runs)',

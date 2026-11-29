@@ -155,7 +155,7 @@ function fastArgs(manifest: EndpointManifest): string[] {
  * Resume semantics (resume_argv replacement vs resume.args splice + re-tiered
  * mode_args) per contracts §6.
  */
-export function buildArgs(manifest: EndpointManifest, request: RunRequest): string[] {
+export function buildArgs(manifest: EndpointManifest, request: RunRequest, agyPrintTimeout = '30m'): string[] {
     if (manifest.name === 'zcode' && request.resume_session?.startsWith('zapi_')) {
         throw new ManifestError('0.1.8 app-server 会话不能交给 print 续接；请创建新 print 会话，保留已有结果。')
     }
@@ -217,7 +217,9 @@ export function buildArgs(manifest: EndpointManifest, request: RunRequest): stri
     // mode_args stays left of it
     const cwdArg = manifest.command.cwd_arg
     if (cwdArg) insert.push(...cwdArg.map((a) => a.replaceAll('{cwd}', request.cwd)))
-    const argv = manifest.command.argv.map((a) => a.replaceAll('{prompt}', request.task_text))
+    const argv = manifest.command.argv.map((a) =>
+        a === '{agy_print_timeout}' ? agyPrintTimeout : a.replaceAll('{prompt}', request.task_text),
+    )
     // argv[0] is the {bin} placeholder; the caller spawns the resolved bin.
     return [...insert, ...argv.slice(1)]
 }

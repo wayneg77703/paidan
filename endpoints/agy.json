@@ -6,7 +6,7 @@
     "version_args": [
       "--version"
     ],
-    "version_re": "^([0-9]+\\.[0-9]+\\.[0-9]+)",
+    "version_re": "^([0-9]+\\.[0-9]+\\.[0-9]+)(?:\\r?\\n|$)",
     "detect_notes": "`agy --version` prints a bare semver (\"1.2.0\", live 2026-09-10). On this machine agy is a single native agy.exe directly on PATH (no npm shim, no script wrapper), so detect.npm_exe/npm_entry do not apply: the PATH scan resolves the .exe and spawns it without a shell. The binary self-updates in place (an in-place 1.1.27 -> 1.1.28 update was observed in the 2026-09-09 probe report; this record is calibrated on 1.2.0); version drift policy applies — re-run probes after upgrades. [2026-10-27 re-check on 1.4.8: still a bare semver; still a single native exe, but an official-installer reinstall moved it from a machine-local custom directory to the official default target directory, which the installer also adds to User PATH (the old directory and its PATH entry were removed). bin:\"agy\" survived the move because detection is PATH-based; only absolute overrides such as a paidan config endpoints.overrides.agy.bin needed repointing.]"
   },
   "command": {
@@ -17,7 +17,7 @@
       "--output-format",
       "stream-json",
       "--print-timeout",
-      "30m"
+      "{agy_print_timeout}"
     ],
     "prompt_delivery": "argv",
     "mode_args": {
@@ -44,7 +44,7 @@
       "--add-dir",
       "{dir}"
     ],
-    "argv_notes": "Prompt rides argv (-p <prompt>) like the suite adapter (prompt_transport=argv); there is no single-shot stdin text mode (--input-format stream-json is a multi-turn NDJSON protocol, out of v0 scope). Windows command-line budget applies to the prompt bytes (suite cap 26 KiB). --print-timeout is always passed: native default is 5m, window 30s..120m; 30m preserves the historical operational envelope. 1.2.0 timeout semantics: partial output + exit 0 + status SUCCESS + stderr marker, surfaced as the print-timeout-partial-output refusal signal. Native config (~/.gemini) decides auth and default model; paidan never stages or overrides beyond the flags above. [2026-09-18 1.2.5: P1-write=pass, P2-readonly-refusal=indeterminate, P3-resume=pass. Native settings unchanged. Isolated paidan homes used; model/effort followed the user-selected combination.]",
+    "argv_notes": "Prompt rides argv (-p <prompt>) like the suite adapter (prompt_transport=argv); there is no single-shot stdin text mode (--input-format stream-json is a multi-turn NDJSON protocol, out of v0 scope). Windows command-line budget applies to the prompt bytes (suite cap 26 KiB). The worker passes --print-timeout 0s for AGY 1.2.6 and later (the installed AGY 1.5.17 help documents unlimited print mode). Paidan enforces the run timeout. Earlier AGY versions and failed version detection use the legacy 30m native limit. 1.2.0 timeout semantics: partial output + exit 0 + status SUCCESS + stderr marker, surfaced as the print-timeout-partial-output refusal signal. Native config (~/.gemini) decides auth and default model; paidan never stages or overrides beyond the flags above. [2026-09-18 1.2.5: P1-write=pass, P2-readonly-refusal=indeterminate, P3-resume=pass. Native settings unchanged. Isolated paidan homes used; model/effort followed the user-selected combination.]",
     "cwd_arg": null,
     "env": {
       "AGY_CLI_DISABLE_AUTO_UPDATE": "true",

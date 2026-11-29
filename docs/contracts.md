@@ -37,7 +37,7 @@ Root: `<dataDir>/runs/<run_id>/` (default `<APPDATA>/paidan/runs`).
   "model": null,
   "effort": null,
   "resume_session": null,
-  "run_timeout_sec": 1800,
+  "run_timeout_sec": 10800,
   "deliverables": [{ "path": "probe-write.txt", "expected": null }],
   "created_at": "ISO-8601",
   "warnings": ["permission:fs.read is soft on this endpoint, verified_at 2026-09-09"]
@@ -46,7 +46,7 @@ Root: `<dataDir>/runs/<run_id>/` (default `<APPDATA>/paidan/runs`).
 
 `mode` is one of the presets `read-only | workspace-write | unattended`, or an explicit capability set `{"fs.read": {"roots": [...]}, ...}` (CLI: `--capabilities '{"shell.exec":true,"fs.write":true}'`, mutually exclusive with `--mode`). A capability whose value is `true` or an options object is required; `false`/`null` keys are not. Submit-time rule: any required capability mapped `unsupported` in the endpoint manifest → reject with `PERMISSION_UNSUPPORTED` naming the missing capabilities; `soft` → warning recorded in request.warnings. An explicit set runs the endpoint WITHOUT its preset tier flags (`command.mode_args`/`mode_env` stay unspliced — the engine cannot map an arbitrary set onto native tiers); `cwd_arg` still applies. The fingerprint canonicalizes sets (deep key sort), so key order never duplicates a run.
 
-`run_timeout_sec` is the engine wall-clock cap for the run: the effective value is `--run-timeout` ?? config `defaults.run_timeout_sec` ?? 1800, resolved at submit and stored here; `0` disables the cap. On expiry the worker kills the endpoint tree through the cancel termination path and the terminal state is `failed` with an evidence note `run timeout after Ns`.
+`run_timeout_sec` is the engine wall-clock cap for the run. The effective value is `--run-timeout` ?? config `defaults.run_timeout_sec` ?? 10800 (180 minutes), resolved at submit and stored here. A value of `0` disables the engine cap. On expiry the worker kills the endpoint tree through the cancel termination path and the terminal state is `failed` with an evidence note `run timeout after Ns`.
 
 Optional additive fields (request schema remains 1.0.0): `native_selection` records the read-only submission-time `{connection, model, effort, profile}` configuration snapshot, not actual execution evidence. `selection_context` records the endpoint routing-context digest when model/effort overrides are used. The worker rechecks it before spawning; a change fails without execution. Older requests without these fields remain readable. `get` returns optional `recovery` on failed/unknown/attention runs or a reported selection mismatch: requested overrides, submission snapshot, and targeted diagnostic commands. It never diagnoses, switches or retries automatically.
 
@@ -135,7 +135,7 @@ Judgment order (terminal.js): deliverable evidence → endpoint refusal signals 
             "verified_at": "2026-11-05", "version": "0.166.0" },
   "parser": "kimi-print",
   "native_preflight": { "file": "{home}/.tool/settings.json", "require_allow": ["read_file(*)"] },
-  "capabilities": { "background_native": false, "cancel_native": false, "max_run_sec": 1800 }
+  "capabilities": { "background_native": false, "cancel_native": false, "max_run_sec": 10800 }
 }
 ```
 
@@ -145,7 +145,9 @@ Judgment order (terminal.js): deliverable evidence → endpoint refusal signals 
 
 `{model}` and `{session}` argv substitutions are charset-validated before splicing (`/^[A-Za-z0-9_][A-Za-z0-9_.:/-]{0,127}$/`, which also rules out a leading `-`): a model alias from discovery/cache or a session handle from endpoint output that fails the check is rejected (`MANIFEST_INVALID` at submit, run `failed` with a note in the worker) instead of being spliced into argv. Models additionally accept a trailing `[1M]`/`[200K]` context suffix (case-insensitive); session validation is unchanged. No arbitrary bracket expressions or shell syntax are allowed. Model discovery results failing the model-specific check are dropped with a note.
 
-`capabilities.max_run_sec` (optional number|null) is documentation-only: the endpoint's own total-time cap (omp's native 30m → `1800`; dsh has none → `null`, the engine cap backstops). The enforcing timeout is always the engine's `run_timeout_sec` (§2).
+`capabilities.max_run_sec` (optional number|null) documents the endpoint's own total-time cap. OMP's native `--max-time 180m` is `10800` seconds, and DSH has none (`null`). The worker enforces the separate engine cap in `run_timeout_sec` (§2).
+
+AGY's `{agy_print_timeout}` argv value resolves to `0s` for AGY 1.2.6 and later so the engine sets the run limit. The worker uses `30m` for earlier releases or an unreadable version and budgets for that longer value at submission.
 
 `effort` (optional object) declares an effort/intensity selection: `{"options": [...], "arg": ["--effort", "{effort}"], "env": {"VAR": "{effort}"}, "default": null, "status", "verified_at", "version", "notes"}`. `options` are the accepted values (each must survive argv substitution), except when `allow_custom: true` explicitly permits other safe names. OpenCode uses this for provider/model-defined variants; the list is then examples, not a model compatibility guarantee. `doctor.effort_accepts_custom` / `effort_options_scope` explain the distinction. Delivery is argv (`arg`, spliced with `{effort}` replaced after `model_arg`, fresh and resume alike) and/or env (`env`, values contain `{effort}`, applied by buildEnv on top of `command.env`/`mode_env`) — at least one form must exist. Absent block = the endpoint has no effort selection and any configured effort is an error. The effort resolves as `--effort` ?? `defaults.efforts[endpoint]` ?? null (native default; no global fallback key either); submit rejects an endpoint without a block (`EFFORT_UNSUPPORTED`) or a value outside `options` (`EFFORT_INVALID`). Declared today: claude-code `--effort` (low/medium/high/xhigh/max), codex `-c model_reasoning_effort=` (minimal/low/medium/high/xhigh, argv form; the local config may additionally enable quota-heavy max/ultra — live-verified once, kept out of the picker), kimi-code `KIMI_MODEL_THINKING_EFFORT` (low/high/max, env form — 0.42.0 has no CLI flag; the env var overrides the native config's `[thinking]`-section `effort` key), omp `--thinking` (off/minimal/low/medium/high/xhigh/max/auto), opencode `--variant` (provider/model-specific, including custom names from native configuration). AGY model IDs can encode effort; its newer independent native flag remains unverified and is not exposed by paidan. DSH and ZCode have no paidan effort overrides. ZCode choices live in native provider JSON.
 

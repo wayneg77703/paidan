@@ -1,11 +1,17 @@
 ---
 name: paidan
-description: 通过 paidan CLI 把任务委派给本机已安装的 AI CLI agent（kimi-code/codex/claude-code/zcode/opencode/omp/dsh/agy）。每个任务是一个持久 run：可等待、可取消、重启后可查证。需要把任务委派给本机 AI CLI agent 时使用本通道（run/get/cancel/list/models/doctor/probe），这是本机委派的唯一受管通道；身处多 Agent 团队（如 AionUi Team 或宿主原生团队机制）时，团队内的分工、派单与回执走该团队原生机制（任务板/团队消息），不经本通道。
+description: 仅在用户明确点名 paidan，或要求管理既有 paidan 任务时，通过 paidan CLI 把任务委派给本机已安装的 AI CLI agent（kimi-code/codex/claude-code/zcode/opencode/omp/dsh/agy）。每个任务是一个持久 run：可等待、可取消、重启后可查证。需要独立上下文、第二意见、对抗审查或并行子任务本身不触发本通道；未点名时，按真实运行环境使用宿主、Orca 或多 Agent 团队的原生协作能力。
 ---
 
 # 宿主 agent → paidan（派单）
 
 paidan 是本机委派工具：把任务交给本机已安装的 AI CLI agent 执行。stdout 恒为单个 JSON 信封（`{ok:true,...}` 或 `{ok:false,error:{code,message}}`），人类文本只在 stderr。没有 daemon：每个 run 由 detached worker 监督，磁盘 run store 是唯一真相源。
+
+## 通道路由
+
+- 只有用户明确点名 paidan（例如“paidan 给 Codex 看看”）时才发起新委派。需要独立上下文、跨 agent 第二意见、对抗审查或并行子任务本身不构成 paidan 调用理由。
+- 用户未点名 paidan 时，不使用本通道：真实 Orca 会话使用 Orca 原生协作能力；多 Agent 团队内部分工使用团队原生机制；其他宿主在需要独立子代理时使用其原生子代理能力。用户显式指定 paidan 时优先于这些环境默认。
+- 宿主不支持所需的原生协作能力时报告限制，不自动改用 paidan。对既有 paidan run 的查询、等待、取消、续接和故障诊断沿用本技能，不因新一轮未重复点名而改用其他通道。
 
 中文用户的提问、选项、故障解释、确认和结果报告均用中文；用户明确要求其他语言时跟随其选择。英文工具报错先用中文说明原因和下一步，再按需附原文。命令、路径、模型标识、JSON 字段和错误码保持原样。
 
@@ -22,6 +28,8 @@ paidan 是本机委派工具：把任务交给本机已安装的 AI CLI agent �
 安装不默认调用模型或 probe，版本漂移仅提示；保存已有校验结果，必要时只定向 doctor。当前宿主 skill 纳入摘要，其他宿主按需。配置、原生专用文件、skill、备份和 install-receipt.json 均由程序写入，agent 不手工补字段或账本。当前宿主是发单方，与执行端点分别选择。未被 setup 支持的原生改动使用原生设置功能，不临时拼 JSON/YAML。
 
 ## 标准调用循环
+
+默认每次派发最多执行 180 分钟（10,800 秒）。可用 `--run-timeout <秒>` 调整单次执行器上限，`0` 关闭执行器上限。OMP 的原生上限为 180 分钟。paidan 为 AGY 1.2.6 以前的版本传入 30 分钟原生上限。
 
 1. 派发：任务正文写入 UTF-8 文件后运行 `paidan run --endpoint <name> --cwd <绝对路径> --task-file <任务文件>`；短任务可用 `--task <文本>`。返回即完成派发，**立即保存 `run_id`**。长正文一律用 `--task-file`（argv 投递有长度上限教训）。可选：`--mode <预设>`、`--model <别名>`、`--effort <档位>`（仅声明了 effort 块的端点：claude-code/omp/opencode/codex/kimi-code，档位表见各端点 manifest 或 `paidan doctor`）、`--fast`（用户说 fast/加速/priority 时传：拼接端点声明的 speed tier，codex 是 `-c service_tier="priority"`；端点未声明 fast 就返回 `FAST_UNSUPPORTED`，别自行找替代）、`--add-dir <路径>`（可多次）、`--deliverable <相对路径>`（可多次，声明交付物供终态证据核对）。
 2. 收取：`paidan get <run_id> --wait` 前台阻塞到终态；可加 `--timeout <秒>` 防宿主工具超时。底层 run 是持久的，宿主超时后重新 `get --wait` 即可继续收取，**不重派**。

@@ -44,6 +44,18 @@ test('repo host registry loads and its skill payload exists', async () => {
     assert.ok((await fs.stat(source)).isFile(), `${source} must exist`)
 })
 
+test('skill entry points require an explicit paidan request', async () => {
+    const registry = await loadHostRegistry(repoRoot)
+    const sources = [registry.skill.source, ...registry.hosts.map((host) => host.source)]
+    for (const source of sources) {
+        const text = await fs.readFile(nodePath.join(repoRoot, source), 'utf8')
+        assert.match(text, /仅在用户明确点名 paidan/, `${source}: must require an explicit paidan request`)
+        assert.match(text, /“paidan 给 Codex 看看”/, `${source}: must include the explicit-request example`)
+        assert.match(text, /用户显式指定 paidan 时优先于这些环境默认/, `${source}: explicit selection must override environment defaults`)
+        assert.doesNotMatch(text, /新委派默认走本通道|本机委派的唯一受管通道/, `${source}: must not claim to be the default or only delegation channel`)
+    }
+})
+
 test('detectHosts resolves {home} templates; detection = skills dir or its parent exists', async () => {
     const home = await tmpDir()
     try {
