@@ -207,7 +207,7 @@ Save run_id and inspect the final state/result. A wait timeout does not authoriz
 
 ## Update and uninstall
 
-These workflows are performed by a local agent, without rerunning init or automatically upgrading other software. First identify the selected paidan entry/package version, config_path, actual data directory and installed skill targets. Inspect all nonterminal runs (pending/running/attention), not just the first 50 results: read state files in the confirmed data directory to avoid list's TTL cleanup side effect. Wait for work to finish, or cancel only as explicitly selected by the user and verify process exit, before replacing/removing software. Uninstalling is not cancellation.
+These workflows are performed by a local agent, without rerunning init or automatically upgrading other software. First identify the selected paidan entry/package version, config_path, actual data directory and installed skill targets. Inspect all nonterminal runs (pending/running/attention), not just the first 50 results: read all state files in the confirmed data directory directly (plain `paidan list` is read-only; do not pass `--prune` during maintenance inspection). Wait for work to finish, or cancel only as explicitly selected by the user and verify process exit, before replacing/removing software. Uninstalling is not cancellation.
 
 ### Program-maintained installation record
 

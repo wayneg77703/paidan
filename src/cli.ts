@@ -37,7 +37,8 @@ const VERB_HELP: Record<string, string> = {
     get: 'get <run_id> [--wait] [--timeout <sec>]\n' +
         '  --wait blocks until terminal/attention or --timeout; attention returns immediately',
     cancel: 'cancel <run_id>   (explicit only; no-op on terminal runs)',
-    list: 'list [--state completed,failed,cancelled,unknown,attention] [--limit N]',
+    list: 'list [--state pending,running,completed,failed,cancelled,unknown,attention] [--limit N] [--prune]\n' +
+        '  read-only by default (no reconcile or TTL deletion); --prune reconciles dead-worker runs and cleans expired terminal records in bounded batches before filtering',
     models: 'models --endpoint <name> [--refresh] [--native] [--cwd <path>]   (queries current candidates every time; --refresh is optional)',
     doctor: 'doctor [--endpoint <name>]...   (inspect selected endpoints, or all when omitted; includes config/host diagnostics)',
     probe: 'probe --endpoint <name> [--timeout <sec>]\n' +
@@ -78,16 +79,17 @@ async function main(): Promise<number> {
     const ctx = await makeCtx()
     if (verb === 'setup') { await verbSetup(ctx, rest); return 0 }
     if (verb === 'init') return await verbInit(ctx, rest)
-    // startup reconcile: mark dead-worker runs attention; never restarts anything
-    await reconcileRuns(ctx.store).catch(() => {})
     switch (verb) {
         case 'run':
+            await reconcileRuns(ctx.store).catch(() => {})
             await verbRun(ctx, rest)
             return 0
         case 'get':
+            await reconcileRuns(ctx.store).catch(() => {})
             await verbGet(ctx, rest)
             return 0
         case 'cancel':
+            await reconcileRuns(ctx.store).catch(() => {})
             await verbCancel(ctx, rest)
             return 0
         case 'list':
@@ -100,6 +102,7 @@ async function main(): Promise<number> {
             await verbDoctor(ctx, rest)
             return 0
         case 'probe':
+            await reconcileRuns(ctx.store).catch(() => {})
             await verbProbe(ctx, rest)
             return 0
         default:

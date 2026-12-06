@@ -255,3 +255,73 @@ test('a worker identity updated during the batch is deferred instead of judged b
         assert.deepEqual((await store.readState(id)).worker, replacement)
     } finally { await fs.rm(dir, { recursive: true, force: true }) }
 })
+
+test('CLI plain `paidan list` is strictly zero-write while `paidan list --prune` reconciles and prunes', async () => {
+    const home = await fs.mkdtemp(nodePath.join(os.tmpdir(), 'paidan-cli-list-'))
+    try {
+        await fs.writeFile(nodePath.join(home, 'config.json'), JSON.stringify({
+            dataDir: home,
+            ttlDays: 30,
+        }, null, 2))
+        const store = new RunStore(home, 30)
+        const pid = await deadPid()
+        const deadRunId = await runningWithWorker(store, { pid, started_at: OLD, endpoint_pid: null })
+        const expired = await store.create({ ...BASE_INPUT, task_text: 'expired terminal' })
+        const fortyDaysAgo = new Date(Date.now() - 40 * 24 * 3600 * 1000).toISOString()
+        await store.writeState({
+            ...(await store.readState(expired.request.run_id)),
+            state: 'completed',
+            terminal_at: fortyDaysAgo,
+            updated_at: fortyDaysAgo,
+        })
+
+        const cliPath = nodePath.resolve(nodePath.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../dist/cli.js')
+        const runCli = (cliArgs) => new Promise((resolve, reject) => {
+            const child = spawn(process.execPath, [cliPath, ...cliArgs], {
+                env: { ...process.env, PAIDAN_HOME: home },
+                stdio: ['ignore', 'pipe', 'pipe'],
+            })
+            let out = ''
+            let err = ''
+            child.stdout.on('data', (c) => { out += c })
+            child.stderr.on('data', (c) => { err += c })
+            child.once('error', reject)
+            child.once('close', (code) => resolve({ code, out, err }))
+        })
+
+        const beforeStateBytes = await fs.readFile(nodePath.join(store.runDir(deadRunId), 'state.json'), 'utf8')
+        const beforeEvents = await store.readEvents(deadRunId)
+
+        // 1. Plain `paidan list`: zero state mutation, zero reconcile event, zero TTL deletion
+        const r1 = await runCli(['list'])
+        assert.equal(r1.code, 0, r1.err || r1.out)
+        const j1 = JSON.parse(r1.out)
+        assert.equal(j1.ok, true)
+        assert.equal(j1.count, 2)
+        assert.equal(await fs.readFile(nodePath.join(store.runDir(deadRunId), 'state.json'), 'utf8'), beforeStateBytes)
+        assert.deepEqual(await store.readEvents(deadRunId), beforeEvents)
+        await fs.stat(store.runDir(expired.request.run_id))
+
+        // 1b. Invalid --state with --prune is rejected BEFORE reconcile or TTL cleanup runs (zero writes)
+        const rBad = await runCli(['list', '--prune', '--state', 'typo'])
+        assert.notEqual(rBad.code, 0)
+        const jBad = JSON.parse(rBad.out)
+        assert.equal(jBad.ok, false)
+        assert.equal(jBad.error.code, 'ARGS_INVALID')
+        assert.equal(await fs.readFile(nodePath.join(store.runDir(deadRunId), 'state.json'), 'utf8'), beforeStateBytes)
+        assert.deepEqual(await store.readEvents(deadRunId), beforeEvents)
+        await fs.stat(store.runDir(expired.request.run_id))
+
+        // 2. Explicit `paidan list --prune`: reconciles dead worker -> attention and cleans expired terminal run
+        const r2 = await runCli(['list', '--prune'])
+        assert.equal(r2.code, 0, r2.err || r2.out)
+        const j2 = JSON.parse(r2.out)
+        assert.equal(j2.ok, true)
+        assert.equal(j2.count, 1)
+        assert.equal(j2.runs[0].run_id, deadRunId)
+        assert.equal(j2.runs[0].state, 'attention')
+        await assert.rejects(fs.stat(store.runDir(expired.request.run_id)))
+    } finally {
+        await fs.rm(home, { recursive: true, force: true })
+    }
+})

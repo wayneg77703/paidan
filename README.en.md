@@ -106,7 +106,7 @@ Default data locations:
 - Windows: `%APPDATA%\paidan\`
 - Linux / macOS: `~/.config/paidan/`, or `$XDG_CONFIG_HOME/paidan/`
 
-These hold configuration, installation records and task history. Change locations with `PAIDAN_HOME` or the data-directory setting. Finished tasks are retained for **30 days** by default; `paidan list` cleans expired records. Adjust `ttlDays` for longer retention. Uninstalling preserves this data and native agent settings by default.
+These hold configuration, installation records and task history. Change locations with `PAIDAN_HOME` or the data-directory setting. Finished tasks are retained for **30 days** by default; plain `paidan list` is strictly read-only, while `paidan list --prune` reconciles stale workers and cleans expired terminal records in bounded batches after validating flags (`ttlDays` controls retention). Uninstalling preserves this data and native agent settings by default.
 
 [Detailed installation and endpoint setup](INSTALL.en.md) · [Technical reference](docs/contracts.md) · [Maintainer guide](AGENTS.md) · [MIT license](LICENSE)
 

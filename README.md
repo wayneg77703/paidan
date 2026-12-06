@@ -106,7 +106,7 @@ ZCode 专用文件可能包含所选 API Key 的本地副本，创建前会说�
 - Windows：`%APPDATA%\paidan\`
 - Linux / macOS：`~/.config/paidan/`，或 `$XDG_CONFIG_HOME/paidan/`
 
-这里保存配置、安装记录和任务历史，可通过 `PAIDAN_HOME` 或数据目录配置调整。已结束任务默认保留 **30 天**，`paidan list` 会清理过期记录；需要长期保留时调整 `ttlDays`。卸载默认保留这些数据及各 agent 的原生设置。
+这里保存配置、安装记录和任务历史，可通过 `PAIDAN_HOME` 或数据目录配置调整。已结束任务默认保留 **30 天**，普通 `paidan list` 纯只读（不写状态也不删除历史），显式执行 `paidan list --prune` 时会在参数校验通过后整理失联运行并按 `ttlDays` 分批清理过期终态记录；需要长期保留时调整 `ttlDays`。卸载默认保留这些数据及各 agent 的原生设置。
 
 [详细安装与端点配置](INSTALL.md) · [技术说明](docs/contracts.md) · [开发维护指南](AGENTS.md) · [MIT 许可](LICENSE)
 

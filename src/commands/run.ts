@@ -4,10 +4,11 @@ import * as nodePath from 'node:path'
 import { parseArgs } from 'node:util'
 import { effectiveRunTimeoutSec } from '../engine/config.js'
 import { PaidanError } from '../engine/errors.js'
+import { reconcileRuns } from '../engine/reconcile.js'
 import { writeJsonAtomic } from '../engine/run-store.js'
 import { isTerminal, transitionRecord } from '../engine/state-machine.js'
 import { waitForTerminal, resultOrNull, launchWorkerFor, terminateRecordedEndpoint, writeCancelledDirect } from '../engine/run-control.js'
-import { PERMISSION_PRESETS, type ModeSelection, type RunRequest, type RunState } from '../engine/types.js'
+import { PERMISSION_PRESETS, RUN_STATES, type ModeSelection, type RunRequest, type RunState } from '../engine/types.js'
 import { checkPermission, DEFAULT_PROMPT_MAX_BYTES, measureArgvBytes, parseCapabilitySet, withPromptCwdHint, buildArgs, resolvePermissionMode } from '../endpoints/invocation.js'
 import { ManifestError } from '../endpoints/registry.js'
 import { checkNativePreflight } from '../endpoints/native-preflight.js'
@@ -361,12 +362,26 @@ export async function verbList(ctx: Ctx, args: string[]): Promise<void> {
         options: {
             state: { type: 'string' },
             limit: { type: 'string' },
+            prune: { type: 'boolean', default: false },
         },
     })
     const limit = values.limit ? Number(values.limit) : 50
     if (!Number.isInteger(limit) || limit <= 0) throw new PaidanError('ARGS_INVALID', '--limit must be a positive integer')
-    const states = values.state ? (values.state.split(',') as RunState[]) : undefined
-    const runs = await ctx.store.list({ states, limit })
+    let states: RunState[] | undefined
+    if (values.state !== undefined) {
+        const parts = values.state.split(',').map((s) => s.trim())
+        if (parts.length === 0 || parts.some((p) => !p || !(RUN_STATES as readonly string[]).includes(p))) {
+            throw new PaidanError(
+                'ARGS_INVALID',
+                `--state must be a comma-separated list of valid states (${RUN_STATES.join(', ')})`,
+            )
+        }
+        states = parts as RunState[]
+    }
+    if (values.prune) {
+        await reconcileRuns(ctx.store).catch(() => {})
+    }
+    const runs = await ctx.store.list({ states, limit, skipCleanup: !values.prune })
     const summaries = await Promise.all(
         runs.map(async (s) => {
             const req = await ctx.store.readRequest(s.run_id).catch(() => null)
